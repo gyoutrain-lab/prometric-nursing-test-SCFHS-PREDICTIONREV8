@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SCFHS / NCLEX Tie-Breaker Prototype</title>
+
+<style>
+body { font-family: Arial, sans-serif; background:#f5f7fa; margin:20px }
+.container { max-width:900px; margin:auto; background:#fff; padding:20px; border-radius:8px }
+.hidden { display:none }
+
+h2 { margin-top:0 }
+button { padding:8px 14px; margin-top:10px; cursor:pointer }
+
+.option {
+  border:1px solid #ccc;
+  padding:8px;
+  margin:6px 0;
+  border-radius:4px;
+  cursor:pointer;
+}
+.option:hover { background:#eef }
+.option.selected { background:#dbeafe }
+
+.correct { background:#c8f7c5 }
+.wrong { background:#f7c5c5 }
+
+#heatmap { display:flex; flex-wrap:wrap; gap:5px; margin:15px 0 }
+.heat {
+  width:28px; height:28px; line-height:28px;
+  text-align:center; font-size:12px;
+  background:#e5e7eb; border-radius:4px;
+}
+.heat.correct { background:#86efac }
+.heat.wrong { background:#fca5a5 }
+
+#report { padding:15px; border:1px solid #ccc; margin-top:20px }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>SCFHS / NCLEX Tie-Breaker Exam</h2>
+
+<div id="start">
+  <label>Name:</label><br>
+  <input id="studentName"><br><br>
+  <label>ID:</label><br>
+  <input id="studentID"><br><br>
+  <button onclick="startExam()">Start Exam</button>
+</div>
+
+<div id="exam" class="hidden">
+
+<div id="heatmap"></div>
+
+<h3 id="qText"></h3>
+<div id="options"></div>
+
+<button onclick="submitAnswer()">Submit Answer</button>
+
+<div id="rationale" class="hidden"></div>
+
+<button id="nextBtn" onclick="nextQuestion()" class="hidden">Next Question</button>
+
+</div>
+
+<div id="report" class="hidden"></div>
+
+</div>
+
+<script>
+const passScore = 70;
+
+let questions = [
+{ q:"A patient with COPD presents with SpO₂ 86%. What is the PRIORITY action?",
+  a:"Apply low-flow oxygen via nasal cannula",
+  d:[
+    "Encourage deep breathing exercises",
+    "Administer bronchodilator later",
+    "Place patient in supine position"
+  ],
+  r:"COPD patients require controlled oxygen. Low-flow oxygen improves hypoxia without suppressing respiratory drive."
+},
+{ q:"A postoperative patient suddenly becomes tachycardic and hypotensive. What should the nurse do FIRST?",
+  a:"Place the patient supine",
+  d:[
+    "Administer pain medication",
+    "Remove surgical dressing",
+    "Encourage ambulation"
+  ],
+  r:"Hypotension and tachycardia suggest decreased perfusion. Supine positioning improves venous return immediately."
+},
+{ q:"A diabetic patient is confused, diaphoretic, and shaky. Blood glucose is 48 mg/dL. Best intervention?",
+  a:"Administer IV dextrose",
+  d:[
+    "Give long-acting insulin",
+    "Encourage ambulation",
+    "Recheck glucose in 30 minutes"
+  ],
+  r:"Severe hypoglycemia with neuro symptoms requires rapid glucose replacement, not delay."
+},
+{ q:"Client with chest pain radiating to the jaw. Priority nursing action?",
+  a:"Obtain ECG immediately",
+  d:[
+    "Apply heat to chest",
+    "Encourage oral fluids",
+    "Administer antacid"
+  ],
+  r:"Chest pain with radiation suggests myocardial ischemia. ECG is critical for rapid diagnosis."
+},
+{ q:"A patient receiving IV fluids develops crackles and dyspnea. What should the nurse do FIRST?",
+  a:"Stop the IV infusion",
+  d:[
+    "Administer antibiotics",
+    "Increase IV rate",
+    "Encourage ambulation"
+  ],
+  r:"Signs indicate fluid overload. Stopping IV prevents worsening pulmonary edema."
+}
+];
+
+// DUPLICATE TO SCALE TO 50 (prototype logic)
+while (questions.length < 50) {
+  let copy = JSON.parse(JSON.stringify(questions[questions.length % 5]));
+  questions.push(copy);
+}
+
+let index = 0;
+let score = 0;
+let selected = null;
+let shuffled = [];
+
+function shuffle(arr){
+  return arr.sort(() => Math.random() - 0.5);
+}
+
+function startExam(){
+  if(!studentName.value || !studentID.value){
+    alert("Enter Name and ID");
+    return;
+  }
+  shuffled = shuffle([...questions]);
+  buildHeatmap();
+  start.classList.add("hidden");
+  exam.classList.remove("hidden");
+  loadQuestion();
+}
+
+function buildHeatmap(){
+  heatmap.innerHTML = "";
+  shuffled.forEach((_,i)=>{
+    let d = document.createElement("div");
+    d.className="heat";
+    d.textContent=i+1;
+    heatmap.appendChild(d);
+  });
+}
+
+function loadQuestion(){
+  selected=null;
+  rationale.classList.add("hidden");
+  nextBtn.classList.add("hidden");
+  options.innerHTML="";
+  let q = shuffled[index];
+  qText.textContent = `Q${index+1}. ${q.q}`;
+  let opts = shuffle([q.a, ...q.d]);
+  opts.forEach(o=>{
+    let div=document.createElement("div");
+    div.className="option";
+    div.textContent=o;
+    div.onclick=()=>selectOption(div,o);
+    options.appendChild(div);
+  });
+}
+
+function selectOption(div,val){
+  document.querySelectorAll(".option").forEach(o=>o.classList.remove("selected"));
+  div.classList.add("selected");
+  selected = val;
+}
+
+function submitAnswer(){
+  if(!selected){ alert("Select an answer"); return; }
+  let q = shuffled[index];
+  let correct = selected === q.a;
+  if(correct) score++;
+  document.querySelectorAll(".option").forEach(o=>{
+    if(o.textContent===q.a) o.classList.add("correct");
+    if(o.textContent===selected && !correct) o.classList.add("wrong");
+  });
+  heatmap.children[index].classList.add(correct?"correct":"wrong");
+  rationale.innerHTML = `<b>Rationale:</b> ${q.r}`;
+  rationale.classList.remove("hidden");
+  nextBtn.classList.remove("hidden");
+}
+
+function nextQuestion(){
+  index++;
+  if(index >= shuffled.length){
+    finishExam();
+  } else {
+    loadQuestion();
+  }
+}
+
+function finishExam(){
+  exam.classList.add("hidden");
+  report.classList.remove("hidden");
+  let percent = Math.round((score / shuffled.length) * 100);
+  let status = percent >= passScore ? "GO ✅" : "NOT GO ❌";
+  report.innerHTML = `
+    <h3>Result</h3>
+    <b>Name:</b> ${studentName.value}<br>
+    <b>ID:</b> ${studentID.value}<br><br>
+    <b>Score:</b> ${percent}%<br>
+    <b>Status:</b> ${status}
+  `;
+}
+</script>
+
+</body>
+</html>
